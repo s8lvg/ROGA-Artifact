@@ -18,9 +18,9 @@ use oram::{ObliviousHistogram, ShardedObliviousHistogram};
 /// Holds either a single-tree or multi-threaded sharded oblivious histogram instance.
 pub enum BenchHistogram<const Z: usize, const K: usize, const A: usize = 20, const S: usize = 64> {
     /// Single-tree oblivious histogram instance.
-    Single(ObliviousHistogram<Z, K, A, S>),
+    Single(Box<ObliviousHistogram<Z, K, A, S>>),
     /// Sharded oblivious histogram with background worker threads and routing frontends.
-    Sharded(ShardedObliviousHistogram<Z, K, A, S>),
+    Sharded(Box<ShardedObliviousHistogram<Z, K, A, S>>),
 }
 
 /// Adapter implementing `OramBenchBackend` for single-tree and sharded oblivious histograms.
@@ -46,7 +46,7 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize> OramBenchWr
         }
         Self {
             name: name.into(),
-            hist: BenchHistogram::Single(hist),
+            hist: BenchHistogram::Single(Box::new(hist)),
         }
     }
 
@@ -57,7 +57,7 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize> OramBenchWr
     ) -> Self {
         Self {
             name: name.into(),
-            hist: BenchHistogram::Sharded(hist),
+            hist: BenchHistogram::Sharded(Box::new(hist)),
         }
     }
 }

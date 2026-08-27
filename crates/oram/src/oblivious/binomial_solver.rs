@@ -175,8 +175,8 @@ pub fn dp_det_threshold(t: f64, l: f64, k: f64, alpha: f64, a: f64, attempts: f6
     t - (1.0 + attempts) * a * k - exact_margin
 }
 
-/// Computes the inter-shard slack Delta_m such that with probability 1 - 2^-lambda,
-/// no shard exceeds the coordinator's target by more than Delta_m.
+/// Computes the inter-shard slack `Delta_m` such that with probability 1 - 2^-lambda,
+/// no shard exceeds the coordinator's target by more than `Delta_m`.
 pub fn shard_coordination_slack(
     per_shard_capacity: usize,
     shard_count: usize,

@@ -16,32 +16,16 @@ use std::collections::HashMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::time::{Duration, Instant};
 
-/// Kind of operation performed against the benchmark backend.
-#[allow(dead_code)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OramOpKind {
-    /// Increment the counter value associated with the key.
-    Increment,
-    /// Read the counter value associated with the key.
-    Read,
-}
-
-/// Represents a single synthetic operation with domain index, serialized key bytes, and operation kind.
-#[allow(dead_code)]
+/// Represents one synthetic increment with its serialized key bytes.
 #[derive(Debug, Clone)]
 pub struct OramOp {
-    /// Domain index from the workload generator.
-    pub idx: usize,
     /// Deterministic byte representation of the key.
     pub key: Vec<u8>,
-    /// Operation kind (e.g. Increment or Read).
-    pub kind: OramOpKind,
 }
 
 /// Execution parameters defining a benchmark workload.
 ///
 /// Untimed warmup operations prime caches and data structures so timed runs measure steady-state throughput.
-#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct BenchmarkConfig {
     /// Identifier of the backend implementation.
@@ -117,23 +101,17 @@ pub trait OramBenchBackend {
     }
 
     /// Returns the current total slot capacity of the backend.
-    #[allow(dead_code)]
     fn capacity(&self) -> u64 {
         0
     }
 
     /// Reports whether a lazy resize sweep is currently active.
-    #[allow(dead_code)]
     fn sweep_active(&self) -> bool {
         false
     }
 
     /// Reads total count for verification without mutating counter state.
     fn read_total(&mut self, key: &[u8], idx: usize) -> u64;
-
-    /// Flushes any pending buffered updates to physical storage.
-    #[allow(dead_code)]
-    fn flush(&mut self) {}
 }
 
 /// Generates deterministic pseudo-random key bytes of arbitrary length from `(seed ^ idx)` using SplitMix64.
@@ -210,11 +188,7 @@ pub fn run_benchmark(
                     }
                 }
                 let key = synthetic_key_bytes_dynamic(config.seed, idx, config.key_length);
-                warmup_buf.push(OramOp {
-                    idx,
-                    key,
-                    kind: OramOpKind::Increment,
-                });
+                warmup_buf.push(OramOp { key });
             }
             let _ = panic::catch_unwind(AssertUnwindSafe(|| {
                 backend.step(&warmup_buf);
@@ -272,11 +246,7 @@ pub fn run_benchmark(
             }
 
             let key = synthetic_key_bytes_dynamic(config.seed, idx, config.key_length);
-            op_buffer.push(OramOp {
-                idx,
-                key,
-                kind: OramOpKind::Increment,
-            });
+            op_buffer.push(OramOp { key });
         }
 
         let step_start = Instant::now();

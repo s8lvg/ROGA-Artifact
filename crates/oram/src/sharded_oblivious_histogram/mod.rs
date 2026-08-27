@@ -38,7 +38,6 @@ use router::{
     build_distribute_marks_router, count_shard_loads_oblivious, prepare_key, shard_index_for_tag,
 };
 
-type ExportedEntry<const K: usize = 16, V = u64> = (u64, [u8; K], V);
 const SHARD_COORDINATION_SECURITY_BITS: usize = 80;
 
 fn deflated_per_shard_resize_target<const Z: usize>(
@@ -61,7 +60,7 @@ fn deflated_per_shard_resize_target<const Z: usize>(
 }
 
 /// Trait for an individual ORAM shard processing batch chunks in parallel.
-pub trait OramShard<const K: usize = 16, V = u64>: Send + Sync {
+trait OramShard<const K: usize = 16, V = u64>: Send + Sync {
     /// Processes a chunk of buffered updates in constant time ($O(|chunk|)$).
     fn process_batch_chunk(&mut self, chunk: &[OramBlock<K, V>]);
 }
@@ -147,39 +146,27 @@ impl<const K: usize, V: OramValue> RouterFrontend<K, V> {
 }
 
 /// Multi-core parallel batch router distributing updates to shard trees.
-pub struct ShardedBatchRouter<S: OramShard<K, V>, const K: usize = 16, V = u64> {
+struct ShardedBatchRouter<S: OramShard<K, V>, const K: usize = 16, V = u64> {
     /// Array of physical ORAM shards.
-    pub shards: Vec<S>,
+    shards: Vec<S>,
     /// Master PRF instance for key routing.
-    pub prf: Aes128,
+    prf: Aes128,
     /// Number of physical shards.
-    pub shard_count: usize,
+    shard_count: usize,
     /// Target batch buffer capacity.
-    pub batch_capacity: usize,
+    batch_capacity: usize,
     /// Maximum allowed items per shard per flush quota.
-    pub per_shard_quota: usize,
-    /// Number of parallel frontend routing worker threads.
-    pub frontend_count: usize,
+    per_shard_quota: usize,
     /// Pending buffered updates.
-    pub pending: Vec<OramBlock<K, V>>,
+    pending: Vec<OramBlock<K, V>>,
     frontends: Vec<RouterFrontend<K, V>>,
     /// Accumulated runtime diagnostic metrics.
-    pub metrics: ShardedOramMetrics,
+    metrics: ShardedOramMetrics,
 }
 
 impl<S: OramShard<K, V>, const K: usize, V: OramValue> ShardedBatchRouter<S, K, V> {
-    /// Constructs a new batch router with 4 frontend threads ($O(M)$).
-    pub fn new<R: Rng + CryptoRng>(
-        shards: Vec<S>,
-        batch_size: usize,
-        per_shard_quota: usize,
-        rng: &mut R,
-    ) -> Self {
-        Self::new_with_frontends(shards, batch_size, per_shard_quota, 4, rng)
-    }
-
     /// Constructs a new batch router with `frontend_count` frontend threads ($O(M)$).
-    pub fn new_with_frontends<R: Rng + CryptoRng>(
+    fn new_with_frontends<R: Rng + CryptoRng>(
         shards: Vec<S>,
         batch_size: usize,
         per_shard_quota: usize,
@@ -205,23 +192,14 @@ impl<S: OramShard<K, V>, const K: usize, V: OramValue> ShardedBatchRouter<S, K, 
             shard_count,
             batch_capacity: batch_size,
             per_shard_quota,
-            frontend_count,
             pending,
             frontends,
             metrics: ShardedOramMetrics::default(),
         }
     }
 
-    /// Appends blocks to the batch buffer, flushing when capacity is reached ($O(1)$ amortized).
-    pub fn increment_blocks(&mut self, mut blocks: Vec<OramBlock<K, V>>) {
-        self.pending.append(&mut blocks);
-        while self.pending.len() >= self.batch_capacity {
-            self.flush();
-        }
-    }
-
     /// Flushes all pending buffered updates through parallel sorting and shard dispatch ($O(B \log B / F)$).
-    pub fn flush(&mut self) {
+    fn flush(&mut self) {
         if self.pending.is_empty() {
             return;
         }
@@ -289,9 +267,7 @@ pub struct ShardedObliviousHistogram<
     V: OramValue = u64,
 > {
     /// Batch routing layer managing shard trees.
-    pub router: ShardedBatchRouter<ObliviousHistogram<Z, K, A, S, V>, K, V>,
-    /// Global resize epoch.
-    pub epoch: u8,
+    router: ShardedBatchRouter<ObliviousHistogram<Z, K, A, S, V>, K, V>,
     capacity: u64,
     size_in_bytes: u64,
     auto_resize: bool,
@@ -345,7 +321,6 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
 
         Self {
             router,
-            epoch: 0u8,
             capacity: total_block_capacity,
             size_in_bytes,
             auto_resize: false,
@@ -381,19 +356,8 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         )
     }
 
-    /// Returns the number of physical ORAM shards ($O(1)$).
-    pub fn shard_count(&self) -> usize {
+    fn shard_count(&self) -> usize {
         self.router.shard_count
-    }
-
-    /// Returns the total physical size of all ORAM shards in bytes ($O(1)$).
-    pub fn size_in_bytes(&self) -> u64 {
-        self.size_in_bytes
-    }
-
-    /// Returns the total current stash occupancy across all shards ($O(M)$).
-    pub fn stash_occupancy(&self) -> u64 {
-        self.router.shards.iter().map(|t| t.stash_occupancy()).sum()
     }
 
     /// Enables deferred auto-resizing across all shards with inter-shard coordination slack ($O(M)$).
@@ -417,14 +381,6 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         self.router.metrics
     }
 
-    /// Resets the accumulated timing metrics to zero across all shards ($O(M)$).
-    pub fn reset_metrics(&mut self) {
-        self.router.metrics = ShardedOramMetrics::default();
-        for tree in &mut self.router.shards {
-            tree.reset_metrics();
-        }
-    }
-
     /// Returns the peak overflow stash occupancy observed across all shards ($O(M)$).
     pub fn peak_overflow(&self) -> StashSize {
         self.router
@@ -435,26 +391,9 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
             .unwrap_or(0)
     }
 
-    /// Returns the physical block capacity of a single shard ($O(1)$).
-    pub fn shard_capacity(&self) -> Address {
-        self.capacity / (self.router.shard_count as Address)
-    }
-
     /// Returns the total physical block capacity across all shards ($O(1)$).
     pub fn total_capacity(&self) -> Address {
         self.capacity
-    }
-
-    /// Doubles the physical capacity of all ORAM shards in parallel ($O(N/M)$ parallel).
-    pub fn grow(&mut self) {
-        self.epoch = self.epoch.saturating_add(1);
-        self.router
-            .shards
-            .par_iter_mut()
-            .with_min_len(1)
-            .for_each(|tree| tree.grow());
-        self.capacity *= 2;
-        self.size_in_bytes *= 2;
     }
 
     /// Reads the total value under `key` by querying target shard and executing dummy reads on all others ($O(M \cdot (ZL + S\log S))$).
@@ -474,66 +413,6 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
             }
         }
 
-        result
-    }
-
-    /// Returns the public, fixed number of slots emitted by [`Self::readout`] ($O(M)$).
-    pub fn readout_len(&self) -> usize {
-        self.router
-            .shards
-            .iter()
-            .map(ObliviousHistogram::readout_len)
-            .sum()
-    }
-
-    /// Performs a fixed-length bulk readout across every shard ($O((N/M) \log^2(N/M))$ parallel).
-    ///
-    /// Pending updates are flushed first. Each shard scans, sorts, merges, and
-    /// compacts its complete public-capacity state in parallel. A final oblivious
-    /// compaction moves all real records into one prefix without revealing how
-    /// many there are. The returned array always has [`Self::readout_len`] slots.
-    /// A CVM integration must encrypt the entire array before releasing it.
-    pub fn readout(&mut self) -> Vec<OramBlock<K, V>> {
-        self.flush();
-        let shard_results: Vec<Vec<OramBlock<K, V>>> = self
-            .router
-            .shards
-            .par_iter()
-            .map(ObliviousHistogram::readout)
-            .collect();
-        let mut result: Vec<OramBlock<K, V>> = shard_results.into_iter().flatten().collect();
-
-        let mut marks = Vec::with_capacity(result.len() + 1);
-        crate::oblivious::compaction::compact_marks(&result, &mut marks);
-        crate::oblivious::compaction::compact_payload(&mut result, &marks);
-        result
-    }
-
-    /// Performs the exact tree-aware bulk readout across all shards.
-    ///
-    /// Shards have disjoint PRF routing ranges, so their fixed-length outputs
-    /// can be concatenated without a global sort or compaction. Dummy records
-    /// may be interspersed and must be discarded by the encrypted recipient.
-    pub fn readout_tree_aware(&mut self) -> Vec<OramBlock<K, V>> {
-        self.flush();
-        let per_shard_len = self
-            .router
-            .shards
-            .first()
-            .map_or(0, ObliviousHistogram::readout_len);
-        assert!(
-            self.router
-                .shards
-                .iter()
-                .all(|shard| shard.readout_len() == per_shard_len),
-            "coordinated shards must have equal public readout lengths"
-        );
-
-        let mut result = vec![OramBlock::dummy(); per_shard_len * self.router.shards.len()];
-        result
-            .par_chunks_mut(per_shard_len)
-            .zip(self.router.shards.par_iter())
-            .for_each(|(output, shard)| shard.readout_tree_aware_into(output));
         result
     }
 
@@ -567,29 +446,14 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         Ok(())
     }
 
-    /// Diagnostic, non-oblivious export of only the real records.
-    ///
-    /// This compatibility helper leaks the distinct-key count. Security-sensitive
-    /// callers must use [`Self::readout`] instead.
-    pub fn export_entries(&mut self) -> Vec<(u64, [u8; K], V)> {
-        self.flush();
-        let shard_results: Vec<Vec<ExportedEntry<K, V>>> = self
-            .router
-            .shards
-            .par_iter()
-            .map(|tree| tree.export_entries())
-            .collect();
-
-        shard_results.into_iter().flatten().collect()
-    }
-
     /// Appends a key-value update to the batch buffer, flushing automatically when full ($O(1)$ amortized).
     pub fn append(&mut self, key: &[u8], value: V) {
         let prepared_key = crate::oblivious::crypto::prf_tag(&self.router.prf, key);
         let payload = crate::oblivious::copy_prefix::<K>(key);
+        let epoch = self.router.shards[0].epoch;
         self.router
             .pending
-            .push(OramBlock::real(prepared_key, self.epoch, value, payload));
+            .push(OramBlock::real(prepared_key, epoch, value, payload));
         if self.router.pending.len() >= self.router.batch_capacity {
             self.flush();
         }

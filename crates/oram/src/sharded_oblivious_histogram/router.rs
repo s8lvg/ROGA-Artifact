@@ -31,7 +31,7 @@ pub(crate) fn shard_index_for_tag(tag: u64, shard_count: usize) -> usize {
 
 /// Prepares the logical key: hashes it with the PRF to obtain the routing tag,
 /// and computes the destination physical ORAM shard.
-pub fn prepare_key(prf: &Aes128, key: &[u8], shard_count: usize) -> (usize, u64) {
+pub(crate) fn prepare_key(prf: &Aes128, key: &[u8], shard_count: usize) -> (usize, u64) {
     let tag = prf_tag(prf, key);
     let shard = shard_index_for_tag(tag, shard_count);
     (shard, tag)

@@ -63,8 +63,9 @@ pub fn reduce_equal_runs_with_accumulator<
 ) -> OramMetrics {
     use cmov::Cmov as _;
 
-    #[allow(unused_mut)]
-    let mut metrics = OramMetrics::default();
+    let metrics = OramMetrics::default();
+    #[cfg(feature = "profile")]
+    let mut metrics = metrics;
     if blocks.is_empty() {
         return metrics;
     }

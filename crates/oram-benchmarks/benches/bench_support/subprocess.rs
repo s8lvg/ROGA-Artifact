@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-use crate::bench_support::backends::create_backend;
+use crate::bench_support::backends::{create_backend, BackendConfig};
 use crate::bench_support::interface::{error_trace, run_benchmark, BenchTrace, BenchmarkConfig};
 use crate::bench_support::{make_sampler, DistributionKind};
 use serde::{Deserialize, Serialize};
@@ -112,16 +112,16 @@ pub fn run_worker(config_json: &str) {
         affinity::pin_current_thread_to_core(0);
     }
 
-    let mut backend = match create_backend(
-        &input.backend_name,
-        input.capacity,
-        input.z,
-        input.seed,
-        input.cores,
-        input.overflow,
-        input.evict_interval,
-        input.batch_size,
-    ) {
+    let mut backend = match create_backend(BackendConfig {
+        name: &input.backend_name,
+        capacity: input.capacity,
+        z: input.z,
+        seed: input.seed,
+        cores: input.cores,
+        overflow: input.overflow,
+        evict_interval: input.evict_interval,
+        batch_size: input.batch_size,
+    }) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("Worker failed to create backend: {}", e);
@@ -261,8 +261,7 @@ pub fn run_subprocess_bench(
         let mut parsed_result = None;
 
         for line in stdout.lines() {
-            if line.starts_with("RESULT|") {
-                let json_str = &line["RESULT|".len()..];
+            if let Some(json_str) = line.strip_prefix("RESULT|") {
                 match serde_json::from_str::<WorkerOutput>(json_str) {
                     Ok(worker_out) => parsed_result = Some(worker_out),
                     Err(e) => {

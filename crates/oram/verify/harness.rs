@@ -117,7 +117,7 @@ pub extern "C" fn verify_estimator_sample() {
 #[inline(never)]
 pub extern "C" fn verify_discrete_laplace_core() {
     unsafe {
-        let words = &*(&raw const SECRET_NOISE_WORDS);
+        let words = &SECRET_NOISE_WORDS;
         let sample = oram::testing::discrete_laplace_eps_one_from_words(words);
         core::ptr::write_volatile(&raw mut OUT_U64_1, sample as u64);
     }

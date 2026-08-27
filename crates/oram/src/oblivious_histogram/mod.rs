@@ -8,8 +8,8 @@
 
 //! Oblivious Histogram: type definition, construction, accessors, and export.
 //!
-//! The operation pipeline (insert/read/evict) lives in [`ops`], and all
-//! resize logic (decision + mechanism + DP math) lives in [`resize`].
+//! The operation pipeline (insert/read/evict) lives in the private `ops`
+//! module, and resize logic lives in the private `resize` module.
 
 // --- Submodules ---
 pub(crate) mod ops;
@@ -135,34 +135,19 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         self.metrics
     }
 
-    /// Resets the accumulated timing metrics to zero ($O(1)$).
-    pub fn reset_metrics(&mut self) {
-        self.metrics = OramMetrics::default();
-    }
-
     /// Returns the peak overflow stash occupancy observed across operations ($O(1)$).
     pub fn peak_overflow(&self) -> StashSize {
         self.metrics.peak_overflow
     }
 
     /// Returns the total physical size of the binary tree buckets in bytes ($O(1)$).
-    pub fn size_in_bytes(&self) -> u64 {
+    pub(crate) fn size_in_bytes(&self) -> u64 {
         self.physical_memory.len() as u64 * (std::mem::size_of::<OramBlock<K, V>>() as u64)
-    }
-
-    /// Returns the height of the ORAM binary tree ($O(1)$).
-    pub fn height(&self) -> u64 {
-        self.height
     }
 
     /// Returns the current physical block capacity ($O(1)$).
     pub fn capacity(&self) -> Address {
         (1 << self.height) * (Z as Address)
-    }
-
-    /// Returns the current number of real blocks in the overflow stash ($O(S)$).
-    pub fn stash_occupancy(&self) -> StashSize {
-        self.stash.occupancy()
     }
 
     /// Returns whether the lazy post-resize activation sweep is currently active.
@@ -324,25 +309,6 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         Ok(output)
     }
 
-    /// Consumes the histogram and reuses its tree allocation for tree-aware
-    /// readout. This is the memory-scalable final-readout API: it avoids keeping
-    /// both the live tree and a second full-size output array.
-    pub fn into_readout_tree_aware(mut self) -> Vec<OramBlock<K, V>> {
-        let overflow_len = self.stash.blocks.len() - self.stash.path_size;
-        let mut blocks = std::mem::take(&mut self.physical_memory);
-        // Constructors and resize preserve this spare capacity. Cloned Vecs do
-        // not necessarily preserve capacity, so retain a public-size fallback.
-        if blocks.capacity() < blocks.len() + overflow_len {
-            blocks.reserve_exact(overflow_len);
-        }
-        blocks.extend_from_slice(&self.stash.blocks[self.stash.path_size..]);
-        let height = self.height;
-        drop(self);
-
-        oblivious_tree_readout::<Z, K, V>(&mut blocks, overflow_len, height);
-        blocks
-    }
-
     pub(crate) fn readout_tree_aware_into(&self, blocks: &mut [OramBlock<K, V>]) {
         assert_eq!(blocks.len(), self.readout_len());
         let tree_len = self.physical_memory.len();
@@ -353,54 +319,6 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
             self.stash.blocks.len() - self.stash.path_size,
             self.height,
         );
-    }
-
-    /// Diagnostic, non-oblivious export of only the real records.
-    ///
-    /// This compatibility helper leaks the distinct-key count and uses the
-    /// standard library's data-dependent sort. Security-sensitive callers must
-    /// use [`Self::readout`] and encrypt its complete fixed-length result.
-    pub fn export_entries(&self) -> Vec<(u64, [u8; K], V)> {
-        let mut blocks = Vec::new();
-        // Collect from stash:
-        for block in &self.stash.blocks {
-            if block.tag.ct_is_real() != 0 {
-                blocks.push(*block);
-            }
-        }
-        // Collect from physical memory:
-        for block in &self.physical_memory {
-            if block.tag.ct_is_real() != 0 {
-                blocks.push(*block);
-            }
-        }
-
-        if blocks.is_empty() {
-            return Vec::new();
-        }
-
-        // Sort by payload (non-oblivious standard sort)
-        blocks.sort_by_key(|a| a.payload);
-
-        // Merge duplicates
-        let mut result = Vec::new();
-        let mut current_tag = blocks[0].tag;
-        let mut current_payload = blocks[0].payload;
-        let mut current_val = blocks[0].value;
-
-        for block in blocks.into_iter().skip(1) {
-            if block.payload == current_payload {
-                current_val = current_val + block.value;
-            } else {
-                result.push((current_tag, current_payload, current_val));
-                current_tag = block.tag;
-                current_payload = block.payload;
-                current_val = block.value;
-            }
-        }
-        result.push((current_tag, current_payload, current_val));
-
-        result
     }
 }
 

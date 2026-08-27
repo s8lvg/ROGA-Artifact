@@ -78,13 +78,14 @@ impl<const Z: usize, const K: usize, const S: usize, V: OramValue> ObliviousStas
     }
 
     /// Obliviously writes blocks from the stash back to the eviction path towards `position` ($O(Z \cdot L + S)$).
-    #[allow(unused_mut)]
     pub fn write_to_path(
         &mut self,
         physical_memory: &mut [OramBlock<K, V>],
         position: TreeIndex,
     ) -> OramMetrics {
-        let mut metrics = OramMetrics::default();
+        let metrics = OramMetrics::default();
+        #[cfg(feature = "profile")]
+        let mut metrics = metrics;
 
         let height = position.ct_depth();
         let mut level_counts = [0u64; 32];
@@ -252,15 +253,6 @@ impl<const Z: usize, const K: usize, const S: usize, V: OramValue> ObliviousStas
         target_epoch: u8,
     ) -> u64 {
         count_matching_blocks_in(&self.blocks, height, target_leaf, target_epoch)
-    }
-
-    /// Counts real blocks satisfying predicate `pred` ($O(M)$).
-    pub fn count_blocks_with<F: Fn(u64, u8) -> bool>(&self, pred: F) -> u64 {
-        let mut result = 0u64;
-        for block in &self.blocks {
-            result += (block.tag.ct_is_real() != 0 && pred(block.tag, block.epoch)) as u64;
-        }
-        result
     }
 
     /// Reads all buckets along the path to `position` from physical memory into the path buffer ($O(L \cdot Z)$).

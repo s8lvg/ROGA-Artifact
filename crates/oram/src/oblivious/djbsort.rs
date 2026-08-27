@@ -141,85 +141,65 @@ pub fn sort_by<P: Cmov, F: Fn(&P, &P) -> u8>(payloads: &mut [P], greater: F) {
 }
 
 #[inline(always)]
-fn concat_wire(
-    first_start: usize,
-    first_stride: usize,
-    first_len: usize,
-    second_start: usize,
-    second_stride: usize,
-    index: usize,
-) -> usize {
-    if index < first_len {
-        first_start + index * first_stride
+fn concat_wire(first: WireRun, second: WireRun, index: usize) -> usize {
+    if index < first.len {
+        first.start + index * first.stride
     } else {
-        second_start + (index - first_len) * second_stride
+        second.start + (index - first.len) * second.stride
     }
+}
+
+#[derive(Clone, Copy)]
+struct WireRun {
+    start: usize,
+    stride: usize,
+    len: usize,
 }
 
 #[inline]
 unsafe fn odd_even_merge_by_raw<P: Cmov, F: Fn(&P, &P) -> u8>(
     payloads_ptr: *mut P,
-    first_start: usize,
-    first_stride: usize,
-    first_len: usize,
-    second_start: usize,
-    second_stride: usize,
-    second_len: usize,
+    first: WireRun,
+    second: WireRun,
     greater: &F,
 ) {
-    if first_len == 0 || second_len == 0 {
+    if first.len == 0 || second.len == 0 {
         return;
     }
-    if first_len == 1 && second_len == 1 {
-        minmax_by_raw(payloads_ptr, first_start, second_start, greater);
+    if first.len == 1 && second.len == 1 {
+        minmax_by_raw(payloads_ptr, first.start, second.start, greater);
         return;
     }
 
-    let first_odd_len = first_len.div_ceil(2);
-    let second_odd_len = second_len.div_ceil(2);
-    let first_even_len = first_len / 2;
-    let second_even_len = second_len / 2;
+    let first_odd = WireRun {
+        start: first.start,
+        stride: first.stride * 2,
+        len: first.len.div_ceil(2),
+    };
+    let second_odd = WireRun {
+        start: second.start,
+        stride: second.stride * 2,
+        len: second.len.div_ceil(2),
+    };
+    let first_even = WireRun {
+        start: first.start + first.stride,
+        stride: first.stride * 2,
+        len: first.len / 2,
+    };
+    let second_even = WireRun {
+        start: second.start + second.stride,
+        stride: second.stride * 2,
+        len: second.len / 2,
+    };
 
-    odd_even_merge_by_raw(
-        payloads_ptr,
-        first_start,
-        first_stride * 2,
-        first_odd_len,
-        second_start,
-        second_stride * 2,
-        second_odd_len,
-        greater,
-    );
-    odd_even_merge_by_raw(
-        payloads_ptr,
-        first_start + first_stride,
-        first_stride * 2,
-        first_even_len,
-        second_start + second_stride,
-        second_stride * 2,
-        second_even_len,
-        greater,
-    );
+    odd_even_merge_by_raw(payloads_ptr, first_odd, second_odd, greater);
+    odd_even_merge_by_raw(payloads_ptr, first_even, second_even, greater);
 
-    let odd_len = first_odd_len + second_odd_len;
-    let even_len = first_even_len + second_even_len;
+    let odd_len = first_odd.len + second_odd.len;
+    let even_len = first_even.len + second_even.len;
     for i in 0..even_len.min(odd_len.saturating_sub(1)) {
-        let even_wire = concat_wire(
-            first_start + first_stride,
-            first_stride * 2,
-            first_even_len,
-            second_start + second_stride,
-            second_stride * 2,
-            i,
-        );
-        let next_odd_wire = concat_wire(
-            first_start,
-            first_stride * 2,
-            first_odd_len,
-            second_start,
-            second_stride * 2,
-            i + 1,
-        );
+        let even_wire = concat_wire(first_even, second_even, i);
+        let next_odd_wire = concat_wire(first_odd, second_odd, i + 1);
         minmax_by_raw(payloads_ptr, even_wire, next_odd_wire, greater);
     }
 }
@@ -243,12 +223,16 @@ pub fn merge_sorted_by<P: Cmov, F: Fn(&P, &P) -> u8>(payloads: &mut [P], split: 
     unsafe {
         odd_even_merge_by_raw(
             payloads.as_mut_ptr(),
-            0,
-            1,
-            split,
-            split,
-            1,
-            second_len,
+            WireRun {
+                start: 0,
+                stride: 1,
+                len: split,
+            },
+            WireRun {
+                start: split,
+                stride: 1,
+                len: second_len,
+            },
             &greater,
         );
     }

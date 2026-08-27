@@ -167,9 +167,9 @@ pub fn sort_reduce_compact<V: OramValue, T: Reducible<V> + Cmov, F: Fn(&T) -> u6
     compact_marks(blocks, compact_marks_buf);
     let reduced_len = compact_marks_buf[n];
     compact_payload(blocks, compact_marks_buf);
-    for i in 0..n {
+    for (i, block) in blocks.iter_mut().enumerate() {
         let keep_real = crate::ct::ct_lt(i as u64, reduced_len as u64);
-        blocks[i].conditional_dummy(crate::ct::ct_not(keep_real));
+        block.conditional_dummy(crate::ct::ct_not(keep_real));
     }
     reduced_len
 }

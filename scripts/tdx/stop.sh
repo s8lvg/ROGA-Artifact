@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly script_dir
 readonly TDX_ROOT="${TDX_ROOT:-/opt/tdx-roga}"
 readonly QEMU_PID_FILE="${TDX_ROOT}/run/qemu.pid"
 

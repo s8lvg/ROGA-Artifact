@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly repo_root
 readonly trace_dir="${repo_root}/data/mawi"
 readonly trace_name="202608191400.pcap"
 readonly trace_url="https://mawi.wide.ad.jp/mawi/samplepoint-F/2026/${trace_name}.gz"

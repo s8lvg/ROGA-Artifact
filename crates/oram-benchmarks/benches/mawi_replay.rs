@@ -261,7 +261,7 @@ fn main() {
 
     while let Ok(packet) = cap.next_packet() {
         parsed_count += 1;
-        if parsed_count % 5_000_000 == 0 {
+        if parsed_count.is_multiple_of(5_000_000) {
             println!(
                 "    ... parsed {:>10} packets from capture stream ({:.1} MB volume)",
                 parsed_count,
@@ -305,9 +305,7 @@ fn main() {
                 };
                 accepted_wire_bytes += wire_len;
                 packet_records.push((key, rec));
-                let entry = ground_truth
-                    .entry(key)
-                    .or_insert(TSharkConvStats::default());
+                let entry = ground_truth.entry(key).or_default();
                 *entry = *entry + rec;
             } else {
                 skipped_packets += 1;
@@ -506,7 +504,7 @@ fn main() {
                 let mut shifted_v = *v;
                 shifted_v.start_ts_us += pass_offset_us;
                 shifted_v.last_ts_us += pass_offset_us;
-                let entry = final_gt.entry(*k).or_insert(TSharkConvStats::default());
+                let entry = final_gt.entry(*k).or_default();
                 *entry = *entry + shifted_v;
             }
         }
@@ -607,9 +605,7 @@ fn main() {
         .into_readout_subtree_partitioned(8, 80, |_shard_index, blocks| {
             for block in blocks {
                 if block.tag != 0 {
-                    let entry = roga_table
-                        .entry(block.payload)
-                        .or_insert(TSharkConvStats::default());
+                    let entry = roga_table.entry(block.payload).or_default();
                     *entry = *entry + block.value;
                 }
             }

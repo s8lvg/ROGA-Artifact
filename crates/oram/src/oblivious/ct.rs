@@ -67,21 +67,12 @@ pub fn ct_not(cond: u8) -> u8 {
     cond ^ 1
 }
 
-/// Constant-time minimum of two u64 values.
-#[inline]
-pub fn ct_min(a: u64, b: u64) -> u64 {
-    use cmov::Cmov as _;
-    let mut out = a;
-    out.cmovnz(&b, ct_lt(b, a));
-    out
-}
-
 /// Constant-time unsigned less-than for u8 as `0` or `1`.
 #[inline]
 pub fn ct_lt_u8(a: u8, b: u8) -> u8 {
     let diff = a.wrapping_sub(b);
     let borrow = (!a & b) | (!(a ^ b) & diff);
-    ((borrow >> 7) & 1) as u8
+    (borrow >> 7) & 1
 }
 
 /// Constant-time minimum of two u8 values.

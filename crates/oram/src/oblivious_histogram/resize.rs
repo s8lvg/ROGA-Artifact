@@ -163,7 +163,7 @@ impl CtDiscreteLaplace {
 /// Runs the exact production sampler core for the paper's epsilon-one
 /// configuration over caller-provided RNG output. Keeping the PRG outside this
 /// helper lets the binary-level harness verify the new sampling logic without
-/// redundantly symbolically executing ChaCha20.
+/// redundantly symbolically executing `ChaCha20`.
 pub(crate) fn discrete_laplace_eps_one_from_words(words: &[u64; EPS_ONE_RANDOM_WORDS]) -> i64 {
     let sampler = CtDiscreteLaplace {
         failure_cutoff: EPS_ONE_FAILURE_CUTOFF,
@@ -348,7 +348,7 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
 
     pub(crate) fn apply_deferred_auto_resize_grow(&mut self, fill_target: u64) {
         debug_assert!(
-            self.auto_resize.as_ref().map_or(false, |a| a.deferred),
+            self.auto_resize.as_ref().is_some_and(|auto| auto.deferred),
             "deferred auto-resize growth should only be forced in deferred mode"
         );
         if let Some(auto) = self.auto_resize.as_mut() {
@@ -413,25 +413,6 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         #[cfg(feature = "profile")]
         {
             self.metrics.resize_check += start.elapsed();
-        }
-    }
-
-    /// Doubles tree capacity. This resize is visible to the storage server.
-    pub fn grow(&mut self) {
-        let new_height = self.grow_physical_storage();
-        if let Some(auto) = self.auto_resize.as_mut() {
-            let target = effective_t_capacity::<Z>(auto.config.t_capacity);
-            auto.on_tree_grown::<Z, A>(new_height, target);
-        }
-
-        let migrated_leaves = leaf_count(new_height);
-
-        for new_leaf in migrated_leaves..leaf_count(new_height + 1) {
-            self.stash
-                .read_from_path(&mut self.physical_memory, new_leaf);
-            self.stash.merge_accumulate_for_path(new_leaf);
-            self.stash
-                .write_to_path(&mut self.physical_memory, new_leaf);
         }
     }
 

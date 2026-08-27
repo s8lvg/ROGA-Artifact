@@ -83,19 +83,31 @@ macro_rules! match_fixed_z_a_s {
     };
 }
 
-/// Instantiates a concrete `OramBenchBackend` trait object based on configuration string and benchmark parameters.
+pub struct BackendConfig<'a> {
+    pub name: &'a str,
+    pub capacity: u64,
+    pub z: usize,
+    pub seed: u64,
+    pub cores: usize,
+    pub overflow: u64,
+    pub evict_interval: u64,
+    pub batch_size: Option<usize>,
+}
+
+/// Instantiates a concrete `OramBenchBackend` from one worker configuration.
 ///
 /// Enforces minimum capacity (>= 65536) for tree-based ORAMs to avoid degenerate linear sweep fallbacks.
-pub fn create_backend(
-    name: &str,
-    capacity: u64,
-    z: usize,
-    seed: u64,
-    cores: usize,
-    overflow: u64,
-    evict_interval: u64,
-    batch_size: Option<usize>,
-) -> Result<Box<dyn OramBenchBackend>, String> {
+pub fn create_backend(config: BackendConfig<'_>) -> Result<Box<dyn OramBenchBackend>, String> {
+    let BackendConfig {
+        name,
+        capacity,
+        z,
+        seed,
+        cores,
+        overflow,
+        evict_interval,
+        batch_size,
+    } = config;
     if name != "hashmap" && !name.contains("h2o2ram") {
         assert!(
             capacity >= 65536,
@@ -192,7 +204,7 @@ pub fn create_backend(
             }
         }
         "sharded-oram-resizing" => {
-            let shard_count = (cores * 2).min(64).max(4);
+            let shard_count = (cores * 2).clamp(4, 64);
             let batch_size = batch_size.unwrap_or_else(|| (shard_count * 512).max(4096));
             let mut rng = StdRng::seed_from_u64(seed);
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -u -o pipefail
 
-readonly repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "${repo_root}"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+readonly repo_root
+cd "${repo_root}" || exit 1
 
 readonly run_name="${ROGA_RUN_NAME:-paper-reproduction}"
 readonly run_dir="benchmark_runs/${run_name}"

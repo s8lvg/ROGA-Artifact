@@ -90,7 +90,7 @@ fn sharded_batch_histogram_multiple_flushes() {
     let mut expected = vec![0u64; 32];
 
     let batch_keys: Vec<&[u8]> = ops.iter().map(|&idx| keys[idx].as_slice()).collect();
-    for (_i, &key) in batch_keys.iter().enumerate() {
+    for &key in &batch_keys {
         hist.append(key, 1);
     }
     hist.flush();
@@ -165,53 +165,12 @@ fn suggested_quota_is_above_mean_for_nonempty_batches() {
 }
 
 #[test]
-fn grow_all_preserves_counts_and_syncs_capacity() {
-    let mut hist = make_sharded(64, 32);
-    assert_eq!(hist.shard_capacity(), 1024);
-    assert_eq!(hist.total_capacity(), 4096);
-
-    let mut keys_to_inc = Vec::new();
-    for _ in 0..25 {
-        keys_to_inc.push(b"same".to_vec());
-    }
-    keys_to_inc.push(b"before".to_vec());
-
-    // pad to batch size 64 to trigger flush
-    while keys_to_inc.len() < 64 {
-        keys_to_inc.push(format!("dummy_{}", keys_to_inc.len()).into_bytes());
-    }
-
-    for key in &keys_to_inc {
-        hist.append(key, 1);
-    }
-
-    hist.grow();
-    assert_eq!(hist.shard_capacity(), 2048);
-    assert_eq!(hist.total_capacity(), 8192);
-
-    let mut keys_after = Vec::new();
-    keys_after.push(b"same".to_vec());
-    keys_after.push(b"after".to_vec());
-    while keys_after.len() < 64 {
-        keys_after.push(format!("dummy_{}", keys_after.len()).into_bytes());
-    }
-
-    for key in &keys_after {
-        hist.append(key, 1);
-    }
-
-    assert_eq!(hist.read_total(b"same"), 26);
-    assert_eq!(hist.read_total(b"before"), 1);
-    assert_eq!(hist.read_total(b"after"), 1);
-}
-
-#[test]
 fn deferred_auto_resize_grows_all_shards_and_preserves_counts() {
     let mut rng = StdRng::seed_from_u64(9010);
     let mut hist = ShardedObliviousHistogram::<4, 16, 4, 256>::new(4, 2048, 64, 48, &mut rng);
     hist.enable_auto_resize(dp_cfg(80, 9011));
 
-    let initial_capacity = hist.shard_capacity();
+    let initial_capacity = hist.total_capacity();
     let mut saw_grow = false;
 
     let mut keys = Vec::new();
@@ -229,55 +188,17 @@ fn deferred_auto_resize_grows_all_shards_and_preserves_counts() {
         for key in &padded {
             hist.append(key, 1);
         }
-        if hist.shard_capacity() > initial_capacity {
+        if hist.total_capacity() > initial_capacity {
             saw_grow = true;
         }
     }
 
     assert!(saw_grow, "expected synchronized auto-resize to fire");
-    assert!(hist.shard_capacity() > initial_capacity);
-    assert_eq!(hist.total_capacity(), hist.shard_capacity() * 4);
+    assert!(hist.total_capacity() > initial_capacity);
 
     for i in [0usize, 17, 91, 313, 699] {
         assert_eq!(hist.read_total(format!("auto_{i}").as_bytes()), 1);
     }
-}
-
-#[test]
-fn sharded_bulk_readout_flushes_and_returns_one_fixed_real_prefix() {
-    let mut rng = StdRng::seed_from_u64(9020);
-    let mut hist =
-        ShardedObliviousHistogram::<4, 16, 4, 64>::new_with_frontends(2, 512, 32, 32, 1, &mut rng);
-    let output_len = hist.readout_len();
-
-    for round in 0..5u64 {
-        for key in 0..12u128 {
-            hist.append(&key.to_be_bytes(), round + 1);
-        }
-    }
-
-    // The final partial batch is deliberately still pending here. readout() must flush it.
-    let output = hist.readout();
-    assert_eq!(output.len(), output_len);
-    let real_len = output.iter().take_while(|block| block.tag != 0).count();
-    assert_eq!(real_len, 12);
-    assert!(output[real_len..].iter().all(|block| block.tag == 0));
-
-    let mut values = std::collections::BTreeMap::new();
-    for block in &output[..real_len] {
-        values.insert(u128::from_be_bytes(block.payload), block.value);
-    }
-    assert_eq!(values.len(), 12);
-    assert!(values.values().all(|&value| value == 15));
-
-    let tree_aware = hist.readout_tree_aware();
-    assert_eq!(tree_aware.len(), output_len);
-    let tree_values: std::collections::BTreeMap<_, _> = tree_aware
-        .iter()
-        .filter(|block| block.tag != 0)
-        .map(|block| (u128::from_be_bytes(block.payload), block.value))
-        .collect();
-    assert_eq!(tree_values, values);
 }
 
 #[test]

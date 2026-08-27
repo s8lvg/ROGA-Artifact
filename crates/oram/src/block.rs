@@ -121,18 +121,6 @@ impl<const K: usize, V: crate::OramValue> OramBlock<K, V> {
             payload: [0u8; K],
         }
     }
-
-    /// Returns a reference to the block key payload bytes ($O(1)$).
-    #[inline]
-    pub fn key(&self) -> &[u8; K] {
-        &self.payload
-    }
-
-    /// Returns a mutable reference to the block key payload bytes ($O(1)$).
-    #[inline]
-    pub fn key_mut(&mut self) -> &mut [u8; K] {
-        &mut self.payload
-    }
 }
 
 /// 32-byte rich telemetry flow record value matching Section 6 of the paper.
@@ -192,6 +180,8 @@ impl crate::oblivious::ct::Cmov for FlowRecord {
     }
 }
 
+// Aggregating TCP flags with bitwise OR is the intended addition semantics.
+#[allow(clippy::suspicious_arithmetic_impl)]
 impl std::ops::Add for FlowRecord {
     type Output = Self;
 

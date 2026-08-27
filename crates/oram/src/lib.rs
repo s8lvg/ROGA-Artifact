@@ -69,7 +69,7 @@ pub use crate::oblivious::ct;
 pub use crate::oblivious::djbsort;
 pub use crate::oblivious_histogram::routing::OramAddress;
 
-// --- Type Aliases & Configuration Structs ---
+// --- Public types ---
 /// Logical block or tree capacity type.
 pub type Address = u64;
 /// Stash occupancy count type.
@@ -96,58 +96,13 @@ impl<
 {
 }
 
-/// Configures the logical block data schema (key length `KEY_LEN` in bytes, value type `V`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BlockConfig<const KEY_LEN: usize = 16, V: OramValue = u64>(
-    pub std::marker::PhantomData<V>,
-);
-
-/// Trait defining the schema parameters for oblivious blocks.
-pub trait BlockParams: Copy + Send + Sync + 'static {
-    /// Key length in bytes.
-    const KEY_LEN: usize;
-    /// Aggregated value type.
-    type Value: OramValue;
-}
-
-impl<const KEY_LEN: usize, V: OramValue> BlockParams for BlockConfig<KEY_LEN, V> {
-    const KEY_LEN: usize = KEY_LEN;
-    type Value = V;
-}
-
-/// Configures physical ORAM tree parameters:
-/// - `Z`: Bucket capacity (blocks per tree node, default 16).
-/// - `A`: Eviction rate (insert operations between path evictions, default 20).
-/// - `S`: Stash overflow capacity bound (default 64).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct OramConfig<const Z: usize = 16, const A: usize = 20, const S: usize = 64>;
-
-/// Trait defining the physical parameters of an ORAM binary tree.
-pub trait OramParams: Copy + Send + Sync + 'static {
-    /// Bucket capacity (blocks per tree node).
-    const Z: usize;
-    /// Eviction rate (inserts between path evictions).
-    const A: usize;
-    /// Stash overflow capacity bound.
-    const S: usize;
-}
-
-impl<const Z: usize, const A: usize, const S: usize> OramParams for OramConfig<Z, A, S> {
-    const Z: usize = Z;
-    const A: usize = A;
-    const S: usize = S;
-}
-
 pub use crate::block::{FlowRecord, OramBlock};
 pub use crate::metrics::{OramMetrics, ShardedOramMetrics};
 pub use crate::oblivious::copy_prefix;
 pub use crate::oblivious_histogram::{
     AutoResizeConfig, ObliviousHistogram, SubtreeReadoutOverflow,
 };
-pub use crate::sharded_oblivious_histogram::router::prepare_key;
-pub use crate::sharded_oblivious_histogram::{
-    OramShard, ShardedBatchRouter, ShardedObliviousHistogram,
-};
+pub use crate::sharded_oblivious_histogram::ShardedObliviousHistogram;
 
 #[doc(hidden)]
 pub mod testing {

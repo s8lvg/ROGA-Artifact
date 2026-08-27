@@ -31,9 +31,6 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         self.add_prepared_inner(prepared_key, val, payload);
     }
 
-    /// Explicitly flushes any pending buffered operations ($O(1)$ no-op for single tree).
-    pub fn flush(&mut self) {}
-
     pub(crate) fn append_prepared_masked_batch<G>(&mut self, count: usize, mut update_at: G)
     where
         G: FnMut(usize) -> (u64, V, [u8; K], u8),
@@ -108,7 +105,7 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
 
     pub(crate) fn read_prepared_total(&mut self, tag: u64, payload: &[u8; K]) -> V {
         let leaf = tag.to_leaf(self.height);
-        self.stash.read_from_path(&mut self.physical_memory, leaf);
+        self.stash.read_from_path(&self.physical_memory, leaf);
         self.stash.merge_accumulate_for_path(leaf);
         let (result, _payload) = self.stash.read_and_remove(payload);
         self.stash.write_to_path(&mut self.physical_memory, leaf);
@@ -117,9 +114,9 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
     }
 
     /// Performs an oblivious dummy read/write path access without removing a logical key ($O(Z \cdot L + S \log S)$).
-    pub fn read_dummy<R: Rng>(&mut self, rng: &mut R) {
+    pub(crate) fn read_dummy<R: Rng>(&mut self, rng: &mut R) {
         let leaf = leaf_count(self.height) | rng.random_range(0..leaf_count(self.height));
-        self.stash.read_from_path(&mut self.physical_memory, leaf);
+        self.stash.read_from_path(&self.physical_memory, leaf);
         self.stash.merge_accumulate_for_path(leaf);
         self.stash.write_to_path(&mut self.physical_memory, leaf);
         self.update_peak_overflow();
@@ -145,8 +142,7 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
 
         {
             let _t1 = timing_scope!(&mut self.metrics.read_path);
-            self.stash
-                .read_from_path(&mut self.physical_memory, evict_leaf);
+            self.stash.read_from_path(&self.physical_memory, evict_leaf);
             if self.evict_ctr <= self.sweep_end {
                 self.stash
                     .read_sibling_bucket(&self.physical_memory, evict_leaf ^ 1);

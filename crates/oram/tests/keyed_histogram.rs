@@ -122,7 +122,6 @@ fn repeated_appends_in_overflow_before_eviction() {
         h.append(b"hot", 1);
     }
 
-    assert_eq!(h.stash_occupancy(), 32);
     assert_eq!(h.read_total(b"hot"), 32);
 }
 
@@ -240,34 +239,19 @@ fn compact_writeback_preserves_histogram_counts() {
 }
 
 #[test]
-fn manual_grow_preserves_values() {
-    let mut hs = make_hist_sum(8);
-    hs.append(b"a", 10u64);
-    hs.append(b"a", 20u64);
-    for _ in 0..3 {
-        hs.grow();
-    }
-    hs.append(b"fresh", 7u64);
-    assert_eq!(hs.read_total(b"a"), 30);
-    assert_eq!(hs.read_total(b"fresh"), 7);
-}
-
-#[test]
 fn dp_auto_resize_grows_and_preserves() {
     let mut rng = StdRng::seed_from_u64(101);
     let mut h = ObliviousHistogram::<4, 16, 1>::new(512, &mut rng);
     h.enable_auto_resize(dp_cfg(200, 7));
 
-    let h0 = h.height();
+    let initial_capacity = h.capacity();
     let n = 260usize;
-    let mut peak_stash = 0u64;
     for i in 0..n {
         h.append(format!("c_{i}").as_bytes(), (i + 1) as u64);
-        peak_stash = peak_stash.max(h.stash_occupancy());
     }
 
-    assert!(h.height() > h0);
-    assert!(peak_stash < 64, "stash overflow peak {peak_stash}");
+    assert!(h.capacity() > initial_capacity);
+    assert!(h.peak_overflow() < 64, "stash overflow peak");
 
     for i in 0..n {
         assert_eq!(h.read_total(format!("c_{i}").as_bytes()), (i + 1) as u64);
@@ -299,14 +283,14 @@ fn dp_auto_resize_randomized_mixed_workload() {
 fn dp_no_resize_with_huge_threshold() {
     let mut rng = StdRng::seed_from_u64(107);
     let mut h = ObliviousHistogram::<4, 16, 1>::new(256, &mut rng);
-    let h0 = h.height();
+    let initial_capacity = h.capacity();
     h.enable_auto_resize(dp_cfg(10_000_000, 3));
 
     for i in 0..200usize {
         h.append(format!("e_{i}").as_bytes(), 1u64);
     }
 
-    assert_eq!(h.height(), h0, "huge T must not resize");
+    assert_eq!(h.capacity(), initial_capacity, "huge T must not resize");
     for i in 0..200usize {
         assert_eq!(h.read_total(format!("e_{i}").as_bytes()), 1);
     }
@@ -347,7 +331,6 @@ fn safe_evict_interval_preserves_counts() {
         h.append(&keys[i], 1);
         expected[i] += 1;
     }
-    h.flush();
     for (i, key) in keys.iter().enumerate() {
         assert_eq!(
             h.read_total(key),
@@ -365,7 +348,7 @@ fn test_resize_no_panic() {
 
     // Configure resizing with the CORRECT t_capacity
     let start_cap = h.capacity();
-    let scale = (16u64 / 4).max(1); // Z=16
+    let scale = 16u64 / 4; // Z=16
     let t_capacity = (start_cap * 50 / 100) / scale; // 50% load factor
 
     let cfg = AutoResizeConfig {
@@ -462,10 +445,6 @@ fn tree_aware_readout_matches_global_sort_with_tree_and_stash_duplicates() {
     for output in &subtree_partitioned {
         assert_eq!(collect(output), expected_entries);
     }
-    assert_eq!(
-        collect(&h.clone().into_readout_tree_aware()),
-        expected_entries
-    );
     assert_eq!(
         h.readout_tree_aware(),
         tree_aware,
