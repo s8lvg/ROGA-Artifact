@@ -1,0 +1,11 @@
+[
+  {
+    "function": "verify_estimator_sample",
+    "status": "SAFE",
+    "paths": "1",
+    "instr_unrolled": "325",
+    "cf_checks": "14/14",
+    "mem_checks": "79/79",
+    "elapsed_s": 0.306380033493042
+  }
+]

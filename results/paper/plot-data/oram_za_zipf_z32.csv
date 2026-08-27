@@ -1,0 +1,5 @@
+evict_interval,us_per_op_completed,peak_stash
+46,3.258388,4.0
+52,2.986257,12.0
+58,2.778940,9.0
+64,2.603143,15.0

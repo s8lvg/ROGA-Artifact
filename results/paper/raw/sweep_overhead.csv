@@ -1,0 +1,3 @@
+backend,cores,time_ms,us_per_op,us_per_op_median,us_per_op_std,us_per_op_min,us_per_op_max,num_trials,us_per_op_trials,tree_bytes,correctness,size,num_ops,distribution,seed,final_capacity,peak_stash
+OSAM fixed (steady state),1,29402.410,14.701205,14.661761,0.069622,14.642799,14.799054,3,14.642799;14.799054;14.661761,1083625472,ok:1024,4000000,2000000,uniform,7,8388608,0
+OSAM fixed (sweep window pinned),1,56909.910,28.454955,28.466651,0.019734,28.427163,28.471051,3,28.427163;28.471051;28.466651,1083707392,ok:1024,4000000,2000000,uniform,7,8388608,0

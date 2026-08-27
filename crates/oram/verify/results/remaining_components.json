@@ -1,0 +1,20 @@
+[
+  {
+    "function": "verify_discrete_laplace_core",
+    "status": "SAFE",
+    "paths": "1",
+    "instr_unrolled": "8967",
+    "cf_checks": "359/359",
+    "mem_checks": "1079/1079",
+    "elapsed_s": 0.26397252082824707
+  },
+  {
+    "function": "verify_estimator_sample",
+    "status": "SAFE",
+    "paths": "1",
+    "instr_unrolled": "325",
+    "cf_checks": "14/14",
+    "mem_checks": "79/79",
+    "elapsed_s": 0.19014859199523926
+  }
+]

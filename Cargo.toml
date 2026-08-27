@@ -1,0 +1,17 @@
+[workspace]
+members = [
+    "crates/oram",
+    "crates/oram-benchmarks",
+]
+exclude = [
+    "third_party/H2O2RAM/ffi/rust",
+    "third_party/obliviouslabs_oram/rust",
+]
+resolver = "2"
+
+[profile.profiling]
+inherits = "release"
+debug = true
+
+[profile.release]
+debug = "line-tables-only"

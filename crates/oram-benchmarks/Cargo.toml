@@ -1,0 +1,41 @@
+[package]
+name = "oram-benchmarks"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+oram = { path = "../oram" }
+rayon = "1"
+rand = "0.10"
+rand_distr = "0.6"
+aes = "0.8"
+cmov = "0.5"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+libc = "0.2"
+pcap = "2"
+etherparse = "0.18"
+h2o2ram_oram = { package = "h2o2ram", path = "../../third_party/H2O2RAM/ffi/rust", optional = true }
+obliviouslabs_oram = { path = "../../third_party/obliviouslabs_oram/rust", optional = true }
+
+[features]
+default = []
+profile = ["oram/profile"]
+h2o2ram-baseline = ["dep:h2o2ram_oram"]
+obliviouslabs-baseline = ["dep:obliviouslabs_oram"]
+
+[[bench]]
+name = "oram_benchmarks"
+harness = false
+path = "benches/oram_benchmarks.rs"
+
+[[bench]]
+name = "mawi_replay"
+harness = false
+path = "benches/mawi_replay.rs"
+
+[[bench]]
+name = "readout_bench"
+harness = false
+path = "benches/readout_bench.rs"

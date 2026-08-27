@@ -1,0 +1,27 @@
+# Rust/Cargo build outputs
+/target/
+**/target/
+**/*.rs.bk
+
+# Local benchmark runs. Curated paper data lives under results/.
+/benchmark_results/
+/benchmark_results_*/
+/benchmark_runs/
+/data/mawi/
+*.pcap
+*.pcap.gz
+*.dump
+*.profraw
+*.profdata
+
+# Python, editor, and operating-system state
+**/__pycache__/
+*.py[cod]
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+*.orig
+*.rej

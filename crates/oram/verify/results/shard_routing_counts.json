@@ -1,0 +1,11 @@
+[
+  {
+    "function": "verify_shard_routing_counts",
+    "status": "SAFE",
+    "paths": "1",
+    "instr_unrolled": "152",
+    "cf_checks": "0/0",
+    "mem_checks": "41/41",
+    "elapsed_s": 0.20240020751953125
+  }
+]

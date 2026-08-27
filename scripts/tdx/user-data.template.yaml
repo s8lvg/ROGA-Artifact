@@ -1,0 +1,25 @@
+#cloud-config
+hostname: roga-tdx
+manage_etc_hosts: true
+ssh_pwauth: false
+disable_root: true
+users:
+  - name: roga
+    gecos: ROGA benchmark user
+    groups:
+      - adm
+      - sudo
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "@SSH_PUBLIC_KEY@"
+growpart:
+  mode: auto
+  devices:
+    - /
+resize_rootfs: true
+ssh_deletekeys: true
+ssh_genkeytypes:
+  - ed25519
+  - ecdsa

@@ -1,0 +1,11 @@
+[
+  {
+    "function": "verify_laplace_sample",
+    "status": "UNKNOWN",
+    "paths": "3",
+    "instr_unrolled": "152",
+    "cf_checks": "13/13",
+    "mem_checks": "380/380",
+    "elapsed_s": 0.3292677402496338
+  }
+]
