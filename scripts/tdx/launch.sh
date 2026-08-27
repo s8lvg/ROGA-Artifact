@@ -76,5 +76,5 @@ if ! kill -0 "${qemu_pid}" 2>/dev/null; then
     exit 1
 fi
 
-bash "${script_dir}/pin-vcpus.sh"
+"${script_dir}/pin-vcpus.sh"
 echo "ROGA TDX guest started as PID ${qemu_pid}; SSH will become available on 127.0.0.1:8023."
