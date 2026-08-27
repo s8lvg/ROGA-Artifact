@@ -18,7 +18,7 @@ if ! kill -0 "${qemu_pid}" 2>/dev/null; then
     exit 0
 fi
 
-"${script_dir}/ssh-guest.sh" sudo poweroff || true
+bash "${script_dir}/ssh-guest.sh" sudo poweroff || true
 for _ in {1..60}; do
     if ! kill -0 "${qemu_pid}" 2>/dev/null; then
         rm -f "${QEMU_PID_FILE}"

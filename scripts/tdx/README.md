@@ -23,9 +23,9 @@ cloud-localds "${TDX_ROOT:-/opt/tdx-roga}/run/seed.img" \
 Launch, connect, and stop the guest with:
 
 ```bash
-sudo scripts/tdx/launch.sh
-scripts/tdx/ssh-guest.sh
-sudo scripts/tdx/stop.sh
+sudo bash scripts/tdx/launch.sh
+bash scripts/tdx/ssh-guest.sh
+sudo bash scripts/tdx/stop.sh
 ```
 
 `launch.sh` verifies available memory and pins the 64 guest vCPUs to host CPUs 4–35 and 40–71, reserving CPUs 0–3 and 36–39 for QEMU and host work. The mapping matches the 72-logical-CPU evaluation system and must be adapted for a different topology.

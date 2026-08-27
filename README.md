@@ -48,13 +48,13 @@ cargo check -p oram-benchmarks --benches \
 First download the exact 15-minute MAWI samplepoint-F trace used for the case study:
 
 ```bash
-./scripts/fetch_mawi.sh
+bash scripts/fetch_mawi.sh
 ```
 
 Then run the complete benchmark sequence:
 
 ```bash
-./scripts/run_paper_benchmarks.sh
+bash scripts/run_paper_benchmarks.sh
 ```
 
 The runner executes exactly these experiment families: `z_a_sweep`, `fixed_scaling`, `resize_vs_fixed`, `resize_trajectory`, `sweep_overhead`, the MAWI replay, and `state_of_the_art`. Aggregate experiments use three isolated trials by default; set `ORAM_BENCH_TRIALS` to change that count. Outputs go to `benchmark_results_paper-reproduction/` and logs and machine metadata to `benchmark_runs/paper-reproduction/`.
@@ -102,7 +102,7 @@ Readout arrays retain a public fixed size and include dummy blocks. A deployment
 The constant-time verification harness and saved verification results are under `crates/oram/verify`. With [Binsec](https://github.com/binsec/binsec) installed and `pyelftools` from `crates/oram/verify/requirements.txt`, run:
 
 ```bash
-./crates/oram/verify/run_binsec.sh
+bash crates/oram/verify/run_binsec.sh
 ```
 
 ## Licensing and vendored code
