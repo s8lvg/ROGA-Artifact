@@ -9,6 +9,6 @@
 
 Run `scripts/generate_paper_data.py` as shown in the root README to reproduce `plot-data/` from `raw/` and `reference/`.
 
-`readout/native-lab89/` is a later, explicitly separate native-host experiment evaluating the final readout implementation at capacities `2^20`, `2^22`, and `2^24`. Its metadata records native execution, affinity, Rayon worker count, compiler version, and the result checksum. It must not be interpreted as a TDX measurement.
+`readout/native-host/` is a later, explicitly separate native-host experiment evaluating the final readout implementation at capacities `2^20`, `2^22`, and `2^24`. Its metadata records native execution, affinity, Rayon worker count, compiler version, and the result checksum. It must not be interpreted as a TDX measurement.
 
 The repository intentionally omits intermediate reruns, failed autotuning plans, duplicate result archives, validation copies, and plotting files not referenced by the paper.

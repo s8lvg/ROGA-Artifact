@@ -10,7 +10,7 @@ The repository is deliberately self-contained and separate from the paper's Over
 - `crates/oram-benchmarks`: the paper benchmark driver, MAWI replay, and readout benchmark.
 - `scripts`: the exact paper runner, MAWI downloader, plot-data generator, and TDX launch helpers.
 - `results/paper`: canonical raw TDX measurements and the CSVs consumed by the paper's plots.
-- `results/readout`: the native Lab 89 readout scaling measurement, including capacity `2^24`.
+- `results/readout`: the native evaluation-host readout scaling measurement, including capacity `2^24`.
 - `third_party`: the patched H2O2RAM baseline and the Obliviouslabs baseline used in the paper.
 
 ## Requirements
@@ -93,7 +93,7 @@ cargo bench -p oram-benchmarks --bench readout_bench -- \
   2^20 2^22 2^24
 ```
 
-The benchmark checks exactness after every timed readout. At capacity `2^24`, the committed Lab 89 run took 3.679 seconds for subtree-partitioned readout with 64 Rayon workers; the full results and machine metadata are in `results/readout/native-lab89/`.
+The benchmark checks exactness after every timed readout. At capacity `2^24`, the committed native-host run took 3.679 seconds for subtree-partitioned readout with 64 Rayon workers; the full results and machine metadata are in `results/readout/native-host/`.
 
 Readout arrays retain a public fixed size and include dummy blocks. A deployment must consume or encrypt the complete array inside the CVM before release; filtering the dummy suffix at the trust boundary would disclose the number of distinct keys.
 
