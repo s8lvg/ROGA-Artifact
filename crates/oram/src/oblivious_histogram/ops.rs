@@ -83,15 +83,10 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         self.evict_after_insert();
     }
 
-    /// Returns the public eviction interval, doubled in rate while a resize sweep is active.
+    /// Returns the public eviction interval `A`, kept constant across steady state and resize sweeps.
     #[inline]
     fn current_evict_interval(&self) -> u64 {
-        let ordinary = A as u64;
-        if self.evict_ctr < self.sweep_end {
-            (ordinary / 2).max(1)
-        } else {
-            ordinary
-        }
+        A as u64
     }
 
     /// Reads and removes the aggregated value at `key` via path access ($O(Z \cdot L + S \log S)$).
@@ -139,11 +134,12 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
 
     pub(super) fn evict_after_insert(&mut self) {
         let evict_leaf = self.next_evict_leaf();
+        let sweep_active = self.evict_ctr <= self.sweep_end;
 
         {
             let _t1 = timing_scope!(&mut self.metrics.read_path);
             self.stash.read_from_path(&self.physical_memory, evict_leaf);
-            if self.evict_ctr <= self.sweep_end {
+            if sweep_active {
                 self.stash
                     .read_sibling_bucket(&self.physical_memory, evict_leaf ^ 1);
             }
@@ -152,7 +148,9 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         let merge_metrics = self.stash.merge_accumulate_for_path(evict_leaf);
         self.metrics += merge_metrics;
 
-        self.accumulate_resize_accounting(evict_leaf);
+        if !sweep_active {
+            self.accumulate_resize_accounting(evict_leaf);
+        }
 
         let write_to_path_metrics = self
             .stash
@@ -160,7 +158,9 @@ impl<const Z: usize, const K: usize, const A: usize, const S: usize, V: OramValu
         self.metrics += write_to_path_metrics;
         self.update_peak_overflow();
 
-        self.check_and_maybe_resize_post_eviction();
+        if !sweep_active {
+            self.check_and_maybe_resize_post_eviction();
+        }
     }
 }
 
@@ -170,13 +170,13 @@ mod tests {
     use rand::{rngs::StdRng, SeedableRng};
 
     #[test]
-    fn resize_sweep_halves_the_public_eviction_interval() {
+    fn resize_sweep_keeps_constant_eviction_interval() {
         let mut rng = StdRng::seed_from_u64(7);
         let mut histogram = ObliviousHistogram::<4, 16, 20, 64>::new(1024, &mut rng);
 
         assert_eq!(histogram.current_evict_interval(), 20);
         histogram.set_sweep_window_active(true);
-        assert_eq!(histogram.current_evict_interval(), 10);
+        assert_eq!(histogram.current_evict_interval(), 20);
         histogram.set_sweep_window_active(false);
         assert_eq!(histogram.current_evict_interval(), 20);
     }

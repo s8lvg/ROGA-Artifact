@@ -285,9 +285,30 @@ impl<const Z: usize, const K: usize, const S: usize, V: OramValue> ObliviousStas
     /// Obliviously sorts and deduplicates stash blocks along the path to `position` ($O(M \log^2 M)$).
     pub fn merge_accumulate_for_path(&mut self, position: TreeIndex) -> OramMetrics {
         let height = position.ct_depth();
-        crate::oblivious::compaction::sort_reduce(&mut self.blocks, &mut self.sort_keys, |block| {
-            block.tag.path_rank_key(position, height)
-        })
+        #[cfg(not(feature = "two-sort-evict"))]
+        {
+            crate::oblivious::compaction::sort_reduce(
+                &mut self.blocks,
+                &mut self.sort_keys,
+                |block| block.tag.path_rank_key(position, height),
+            )
+        }
+        #[cfg(feature = "two-sort-evict")]
+        {
+            // Naive two-sort ablation (Section 4): sort by key to merge duplicates, then sort by eligible depth.
+            let metrics = crate::oblivious::compaction::sort_reduce(
+                &mut self.blocks,
+                &mut self.sort_keys,
+                |block| block.tag,
+            );
+            let n = self.blocks.len();
+            self.sort_keys.resize(n, 0u64);
+            for i in 0..n {
+                self.sort_keys[i] = self.blocks[i].tag.path_rank_key(position, height);
+            }
+            crate::oblivious::djbsort::sort_with_payload(&mut self.sort_keys, &mut self.blocks);
+            metrics
+        }
     }
 }
 

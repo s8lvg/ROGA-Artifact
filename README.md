@@ -1,6 +1,6 @@
 # ROGA Artifact
 
-This repository is the artifact for **Differentially Oblivious Resizing for Group-By Aggregations**. It contains the Rust implementation of ROGA, the benchmark configurations used in the paper, the MAWI case study, the Binsec/Rel verification targets, the two evaluated oblivious-map baselines, and the raw and plot-ready results from the reported TDX run.
+This repository is the artifact for **Differentially Oblivious Resizing for Group-By Aggregation**. It contains the Rust implementation of ROGA, the benchmark configurations used in the paper, the MAWI case study, the Binsec/Rel verification targets, the two evaluated oblivious-map baselines, and the raw and plot-ready results from the reported TDX run.
 
 The repository is deliberately self-contained and separate from the paper's Overleaf repository. It does not contain LaTeX sources, figure-rendering code, build products, exploratory benchmarks, or superseded result directories.
 
